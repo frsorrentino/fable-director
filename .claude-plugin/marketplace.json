@@ -17,8 +17,8 @@
         "source": "git-subdir",
         "url": "https://github.com/frsorrentino/supervisor.git",
         "path": "supervisor",
-        "ref": "v0.8.230",
-        "sha": "f710bc8bdfcd9862569d938b5b04c54828f85d4b"
+        "ref": "v0.8.231",
+        "sha": "d26c2f87de39bbb5b70da6726ddce26323ee96d0"
       },
       "description": "Supervisor for Claude Code. Run many Claude Code sessions on one machine: launch them in the right folder and account, in tmux, with a terminal window whose tab tells you which is which; list, close, restart, talk to them and restore them after a reboot. Configurable per machine, generic across terminals."
     }
