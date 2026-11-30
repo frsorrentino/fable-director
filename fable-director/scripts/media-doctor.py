@@ -10,7 +10,8 @@ The plugin update ships the SCRIPTS (video-sheet.sh, transcribe.py,
 tts-timing.py, media-analyze.py); it cannot ship these local dependencies:
 
   required  ffmpeg + ffprobe on PATH (all four scripts), with drawtext
-            (fontconfig) for the timestamps on the contact sheet
+            (fontconfig, or an OS font file where fontconfig has no
+            config, as on Windows) for the timestamps on the contact sheet
   required  venv ~/.claude/fable-director/tools/venv with faster-whisper and
             edge-tts (transcribe.py, tts-timing.py) — --setup creates it
   optional  whisper model in the HF cache (first run downloads it:
@@ -72,6 +73,41 @@ def ffmpeg_install_hint():
     if shutil.which("dnf"):
         return "sudo dnf install ffmpeg"
     return "install ffmpeg with your package manager"
+
+
+def tesseract_install_hint():
+    s = platform.system()
+    if s == "Darwin":
+        return "brew install tesseract tesseract-lang"
+    if s == "Windows":
+        return "winget install UB-Mannheim.TesseractOCR, then reopen the terminal"
+    if shutil.which("apt"):
+        return "sudo apt install tesseract-ocr tesseract-ocr-ita"
+    if shutil.which("dnf"):
+        return "sudo dnf install tesseract tesseract-langpack-ita"
+    return "install tesseract with your package manager"
+
+
+def fallback_fonts():
+    """Same list and order as video-sheet.sh: FD_SHEET_FONT alone if set, else the
+    OS fonts. Windows ffmpeg builds ship no fonts.conf, so drawtext needs a fontfile=."""
+    if os.environ.get("FD_SHEET_FONT"):
+        return [os.environ["FD_SHEET_FONT"]]
+    out = []
+    win = (os.environ.get("WINDIR") or os.environ.get("windir") or "").replace("\\", "/")
+    if win:
+        out += [f"{win}/Fonts/arial.ttf", f"{win}/Fonts/segoeui.ttf", f"{win}/Fonts/consola.ttf"]
+    out += ["/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"]
+    return out
+
+
+def drawtext_probe(ff, font=None):
+    opt = "drawtext=text=x"
+    if font:
+        opt += ":fontfile='" + font.replace("\\", "/").replace(":", "\\:") + "'"
+    return run_quiet([ff, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.1",
+                      "-vf", opt, "-frames:v", "1", "-f", "null", "-"])
 
 
 def run_quiet(cmd, timeout=120):   # 120 (25/09): l'import di faster_whisper (torch) sotto carico supera i 30 s e il doctor diceva 'packages broken'
@@ -152,15 +188,27 @@ def doctor(venv):
     if ff and fp:
         rc, out = run_quiet([ff, "-version"])
         ver = out.splitlines()[0].split(" ")[2] if rc == 0 and out else "?"
-        rc, out = run_quiet([ff, "-v", "error", "-f", "lavfi", "-i",
-                             "color=c=black:s=64x64:d=0.1", "-vf", "drawtext=text=x",
-                             "-frames:v", "1", "-f", "null", "-"])
+        forced = bool(os.environ.get("FD_SHEET_FONT"))
+        rc, out = (1, "") if forced else drawtext_probe(ff)
         if rc == 0:
             line(True, "ffmpeg", f"{ver}, ffprobe present, drawtext OK")
         else:
-            line(False, "ffmpeg", f"{ver} present but drawtext FAILS (no fontconfig/"
-                 f"libfreetype build?) — video-sheet.sh cannot burn timestamps: "
-                 f"{out.strip()[:120]}")
+            font = next((f for f in fallback_fonts()
+                         if os.path.isfile(f) and drawtext_probe(ff, f)[0] == 0), None)
+            if font:
+                why = ("FD_SHEET_FONT" if forced else
+                       "fontconfig has no default font here: Windows builds ship no fonts.conf")
+                line(True, "ffmpeg", f"{ver}, ffprobe present, drawtext OK with fontfile "
+                     f"{font} ({why}) — video-sheet.sh uses it on its own")
+            elif "ontconfig" in out or forced:
+                line(False, "ffmpeg", f"{ver} present, drawtext has no usable font: "
+                     f"{'FD_SHEET_FONT does not render' if forced else 'fontconfig finds no default config and no OS font file renders'}"
+                     f" — set FD_SHEET_FONT=<a .ttf file>; until then video-sheet.sh makes "
+                     f"sheets without timestamps" + (f": {out.strip()[:120]}" if out.strip() else ""))
+            else:
+                line(False, "ffmpeg", f"{ver} present but drawtext FAILS even with a font file "
+                     f"(build without libfreetype? a 'full' build has it: {ffmpeg_install_hint()})"
+                     f" — video-sheet.sh makes sheets without timestamps: {out.strip()[:120]}")
     else:
         line(False, "ffmpeg", f"{'ffmpeg' if not ff else 'ffprobe'} NOT on PATH — "
              f"{ffmpeg_install_hint()}")
@@ -222,7 +270,7 @@ def doctor(venv):
              required=False)
     else:
         line(False, "tesseract", "absent — optional, offline OCR of single frames only "
-             "(apt install tesseract-ocr tesseract-ocr-ita)", required=False)
+             f"({tesseract_install_hint()})", required=False)
 
     print(f"\nresult: {'media tools ready' if not problems else str(problems) + ' required piece(s) missing'}"
           + ("" if problems else " — skill analisi-video, scripts video-sheet.sh / "

@@ -29,6 +29,8 @@ only up to its guards (budget gate, data-class, key, provider type).
   M22 fd-telemetry.py report: media route line from a logged external_exec event
   M23 video-sheet.sh with no fontconfig default font → timestamps from a font file
   M24 video-sheet.sh with no usable font → sheet without timestamps, said in DETAIL
+  M25 media-doctor.py with no fontconfig default font → [OK ] drawtext with a font file
+  M26 media-doctor.py with FD_SHEET_FONT unusable → FAIL names the font, not the build
 
 Usage: python3 tests/media-tools-verify.py   (exit 0 = all green)
 """
@@ -436,6 +438,28 @@ def main():
           and (not j23.is_file() or j24.read_bytes() != j23.read_bytes())
           and "CACHE: miss" in r2.stdout and "no timestamps" not in r2.stdout,
           r1.stdout + r1.stderr + r2.stdout)
+
+    # M25/M26 — issue #4: media-doctor said "no fontconfig/libfreetype build?" on
+    # Windows, where only fonts.conf is missing and video-sheet.sh already falls back.
+    win = (os.environ.get("WINDIR") or os.environ.get("windir") or "").replace("\\", "/")
+    doc_fonts = ([f"{win}/Fonts/arial.ttf", f"{win}/Fonts/segoeui.ttf", f"{win}/Fonts/consola.ttf"] if win else []) + [
+        "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"]
+    if probe.returncode == 0 or not any(os.path.isfile(f) for f in doc_fonts):
+        skip("M25 media-doctor: font-file fallback when fontconfig has none",
+             "empty fonts.conf does not break drawtext here" if probe.returncode == 0 else "no OS font file")
+    else:
+        r = run([sys.executable, doctor], home, proj, env_extra=env_nf)
+        l25 = next((l for l in r.stdout.splitlines() if "ffmpeg:" in l), "")
+        check("M25 media-doctor: no fontconfig font → [OK ] ffmpeg, drawtext OK with fontfile",
+              l25.startswith("[OK ] ffmpeg") and "drawtext OK with fontfile" in l25
+              and "libfreetype" not in l25, r.stdout + r.stderr)
+    r = run([sys.executable, doctor], home, proj,
+            env_extra=dict(env_nf, FD_SHEET_FONT=str(work / "missing.ttf")))
+    l26 = next((l for l in r.stdout.splitlines() if "ffmpeg:" in l), "")
+    check("M26 media-doctor: unusable FD_SHEET_FONT → [FAIL] naming FD_SHEET_FONT, not the build",
+          l26.startswith("[FAIL] ffmpeg") and "FD_SHEET_FONT" in l26 and "libfreetype" not in l26,
+          r.stdout + r.stderr)
 
     shutil.rmtree(work, ignore_errors=True)
     print(f"\n{len(passed)} passed, {len(failed)} failed, {len(skipped)} skipped")
