@@ -1,5 +1,19 @@
 # Fable-director — team onboarding (auto-updating install)
 
+## On Windows: two things first
+
+The hooks run in the Git Bash of Git for Windows and need a real Python. Before installing:
+
+1. Install **Git for Windows** (https://git-scm.com/download/win), if Claude Code is not already using it.
+2. Install **Python 3.8+** from https://www.python.org/downloads/ and, in the installer's first screen, tick
+   **Add python.exe to PATH**. Not the Microsoft Store one.
+3. Turn off the Store alias: Settings → Apps → Advanced app settings → **App execution aliases**, switch off
+   `python.exe` and `python3.exe` (they only open the Store).
+4. In a new terminal, `python --version` must say 3.8 or newer. Then follow the standard route below.
+
+If you skip this, the first session says in one line what is missing and how to fix it; fable-director stays off
+until then, and nothing else breaks.
+
 ## Standard route (one command, zero maintenance)
 
 ```bash

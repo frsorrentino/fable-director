@@ -1,6 +1,6 @@
 # 🎬 fable-director
 
-![version](https://img.shields.io/badge/version-1.65.5-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A5CF6)
+![version](https://img.shields.io/badge/version-1.65.6-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A5CF6)
 
 **Keeps Claude Code from spending your top-model quota on work that doesn't
 need it.** Before your agent delegates, it declares what the job should cost
@@ -308,9 +308,17 @@ overrides the verifier's pinned tier
 
 Tested on Windows 11 with Claude Code 2.1.283: hooks, gates, perimeter, telemetry, `--verify` and the statusline work.
 
-- **Git for Windows.** Claude Code runs hooks through its Git Bash; nothing else to set up.
-- **Python 3.8+ from python.org**, reachable as `python` or `py`. `python3` on stock Windows is the Microsoft Store alias, which only prints an install hint: every hook goes through `scripts/py.sh`, which skips the alias, takes the first real interpreter and caches its path in `~/.claude/fable-director/python-path`.
-- **Without Python** the kernel still loads and says the gates are off, the statusline shows one line asking for Python, and no hook reports an error.
+Before installing, on each machine:
+
+1. **Git for Windows** from https://git-scm.com/download/win: Claude Code runs hooks through its Git Bash; nothing else to set up.
+2. **Python 3.8+** from https://www.python.org/downloads/: in the installer's first screen tick **Add python.exe to PATH**. Not the Microsoft Store one.
+3. **Turn off the Store alias:** Settings → Apps → Advanced app settings → **App execution aliases**, switch off `python.exe` and `python3.exe`. Stock Windows ships them: they sit on PATH and only open the Store.
+4. Open a new terminal and check `python --version` (3.8 or newer), then install the plugin and restart Claude Code.
+
+How it behaves:
+
+- **Python.** Every hook goes through `scripts/py.sh`, which skips the Store alias, takes the first real interpreter (`python3`, `python`, `py -3`) and caches its path in `~/.claude/fable-director/python-path`.
+- **Without Python** the session start says so in one line, which Claude relays: with only the Store alias on PATH, what to install and where to turn the alias off; with no Python at all, what to install. The kernel, gates, telemetry and statusline stay off until Python is there, and no hook reports an error.
 - **To run a plugin script by hand**, use `bash <plugin>/scripts/py.sh <plugin>/scripts/<name>.py …`; the session kernel shows the full path on Windows.
 - **Not tested on Windows:** the video and audio tools (`video-sheet.sh`, `transcribe.py`, `tts-timing.py`). Without `fcntl`, the subagent meter falls back to atomic renames, so two subagents that stop at the same instant can lose one count.
 
