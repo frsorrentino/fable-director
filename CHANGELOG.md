@@ -10,6 +10,7 @@ Full release history. The README shows only the latest few entries.
   - **README § Windows and ONBOARDING.** The steps for a colleague before installing: Git for Windows, Python 3.8+ from python.org with Add python.exe to PATH, the two aliases switched off, `python --version` in a new terminal.
   - **Checked on Windows 11** in Git Bash, without Claude Code, running the SessionStart command of `hooks.json` with an empty HOME: with PATH reduced to Git and the real Store aliases (`python3` exits 49) → the alias line; with no Python on PATH → the install line; with the full PATH → `C:\Program Files\Python310\python.exe`, no line.
   - Tests: new `py-windows-verify` (W1-W6: the two cases with a fake MINGW `uname` and Store stubs, the real SessionStart command, Linux unchanged, no brackets or `;`, the docs); it failed 7 of 12 checks before the change.
+  - **`tests/concurrency-stress.py` on Python 3.14.** From 3.14, multiprocessing on Linux starts processes with forkserver, which pickles the target and refuses the test's local functions (`PicklingError`), so the suite failed and blocked the release. It now takes its `Process` from the `fork` context: 7 of 7 again on 3.14.8.
   - Task: fd-installazione-windows-16-11.
 
 - **1.65.5 — media-doctor reads drawtext on Windows the way video-sheet.sh does (issue #4).**

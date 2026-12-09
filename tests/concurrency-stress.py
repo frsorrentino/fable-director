@@ -25,8 +25,12 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
-from multiprocessing import Process
+import multiprocessing
 from pathlib import Path
+
+# fork esplicito: dalla 3.14 su Linux il default è forkserver, che serializza il target e rifiuta le funzioni
+# locali dei test (PicklingError). Con fork il figlio eredita la memoria, nessuna serializzazione.
+Process = multiprocessing.get_context("fork").Process
 
 # Render della statusline: BASH risolto (su Windows "bash" nudo trova il bash.exe di
 # WSL in System32) e SL_WAIT, attesa fino alla fine del calcolo. Con l'attesa di
