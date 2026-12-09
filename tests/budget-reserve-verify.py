@@ -40,8 +40,12 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
-from multiprocessing import Process
+import multiprocessing
 from pathlib import Path
+
+# fork esplicito: dalla 3.14 su Linux il default è forkserver, che reimporta questo file nel figlio; i processi
+# partono al livello del modulo, quindi il figlio muore con «RuntimeError: … bootstrapping phase». Con fork no.
+Process = multiprocessing.get_context("fork").Process
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent / "fable-director"
