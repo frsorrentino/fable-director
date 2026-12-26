@@ -106,7 +106,7 @@ check("H5 tipo mai visto / senza tipo: nessuna riga",
 # H6/H7 — ricevute
 rdir = home / ".claude" / "fable-director" / "receipts"; rdir.mkdir(parents=True, exist_ok=True)
 (rdir / "other-20260730T100000Z.json").write_text(json.dumps({
-    "task": "scraping anomalo su prestashop joyconcept: rate limit e pulizia log",
+    "task": "scraping anomalo su prestashop bottega-esempio: rate limit e pulizia log",
     "verify": "log puliti e rate limit attivo", "type": "incident", "outcome": "ok",
     "cwd": other, "closed_at": "2026-07-30T10:00:00Z"}))
 (rdir / "other-20260730T100000Z.md").write_text("# Closed fine: scraping anomalo\n")
@@ -125,7 +125,7 @@ def prompt(text, cwd=proj, sid="s9"):
 
 r = prompt("Un altro sito PrestaShop ha traffico anomalo, sembra scraping: cosa faccio?")
 check("H6 prompt con 2 termini rari (prestashop, scraping) → riga [fd-memory] dalla ricevuta ok di un'altra cartella",
-      "[fd-memory] a similar task closed fine elsewhere: \"scraping anomalo su prestashop joyconcept" in r.stdout
+      "[fd-memory] a similar task closed fine elsewhere: \"scraping anomalo su prestashop bottega-esempio" in r.stdout
       and "(2026-07-30)" in r.stdout and "other-20260730T100000Z.md" in r.stdout,
       r.stdout + r.stderr)
 r = prompt("Migrazione database wordpress verso siteground: come procedo?", cwd=proj)

@@ -1,12 +1,12 @@
 # Brief: media tools (video, voce, OCR) per fable-director
 
-Data: 8 settembre 2026. Origine: sessione cliente med-systems.it, analisi di
-sette video iLIFE contro uno script del cliente. Fatto con contact sheet ffmpeg
+Data: 8 settembre 2026. Origine: sessione cliente studio-esempio.example, analisi di
+sette video AuraDemo contro uno script del cliente. Fatto con contact sheet ffmpeg
 letti dal top model: ha funzionato ma senza trascrizione, senza verifica dei
 tempi di parlato e con una lettura a 1 frame/2 s. Questo brief chiede alla
 sessione fable-director di rendere il metodo ripetibile e a costo zero modello.
 
-Scadenza d'uso: subito. Il preventivo video iLIFE è in corso.
+Scadenza d'uso: subito. Il preventivo video AuraDemo è in corso.
 
 ## Cosa esiste già (verificato l'8/09, non rifare)
 
@@ -113,7 +113,7 @@ finché possibile:
    ffprobe per l'audio.
 6. Output atteso: tabella scene + tabella lavorazioni (G girato / M grafica /
    V voce / S stock), come in
-   `~/Desktop/workspaces/pixelfarm/clienti/med-systems.it/docs/analisi-video-script-ilife-2026-09-08.md`.
+   `~/Desktop/workspaces/pixelfarm/clienti/studio-esempio.example/docs/analisi-video-script-aurademo-2026-09-08.md`.
 
 La skill rispetta il budget di complessità: aggiungerla implica citare in
 `delega-efficiente` una riga sola ("media: skill analisi-video") e nulla più.
@@ -140,9 +140,9 @@ kernel non aggiungere righe: la route-hint già legge le hint_keywords.
 ## File reali per la prova finale
 
 Nello scratchpad della sessione cliente restano fino a fine sessione; copia
-stabile sul server `med-sys-staging`, `www/med-sys.app/public_html/wp-content/uploads/`:
-`2026/08/spot-ilife-web.mp4` (68 s, con voce), `2026/09/ilife-stress.mp4`
-(55 s, senza audio, sottotitoli bruciati), `2026/08/ilifesomm.mp4` (102 s,
+stabile sul server `studio-esempio-staging`, `www/app.studio-esempio.example/public_html/wp-content/uploads/`:
+`2026/08/spot-aurademo-web.mp4` (68 s, con voce), `2026/09/aurademo-prova-1.mp4`
+(55 s, senza audio, sottotitoli bruciati), `2026/08/aurademo-prova-2.mp4` (102 s,
 senza audio). Script voce del cliente: email 8/09, trascritto nel doc di
 analisi citato sopra (§3).
 

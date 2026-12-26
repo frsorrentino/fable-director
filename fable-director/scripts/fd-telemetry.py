@@ -3194,7 +3194,7 @@ def cmd_effort(args):
     clients = load_clients()
     if not clients:
         sys.exit(f"no clients declared: write {CLIENTS_FILE} as "
-                 '{"joyconcept": ["~/Desktop/*/joyconcept*", "git@github.com:org/joyconcept.git"]}')
+                 '{"bottega-esempio": ["~/Desktop/*/bottega-esempio*", "git@github.com:org/bottega-esempio.git"]}')
     if not opts["--client"]:
         print("clients: " + ", ".join(sorted(clients)))
         return
