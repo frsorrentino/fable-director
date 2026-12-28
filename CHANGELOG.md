@@ -4,6 +4,12 @@ Full release history. The README shows only the latest few entries.
 
 ## 1.65.x
 
+- **1.65.8 — the model switch warning says the reasoning is lost only when it is, for every 5.x model.**
+  - **Why:** the warning knew only Fable 5.1 and 5.2 as starting models. From Fable 5.2 to Opus 5.6 it said the thinking blocks are dropped, but Opus 5.6 reads them. Leaving Opus 5.6 for Fable 5.2 or Opus 5.5, or Sonnet 5.6 for Opus 5.5, they are not read and the warning did not say so.
+  - **`scripts/model-switch.py`.** `THINKING_READERS` now follows the table «Which model switches keep the reasoning» and the section on earlier models in the preserved thinking guide (platform.claude.com, read on 2026-12-28): one row per 5.x model. If the table does not name one of the two models, the warning leaves thinking blocks out.
+  - **The text.** «it re-plans from scratch» is gone. The new model still sees the whole conversation, and back on the first model its blocks are read again: the warning now says both.
+  - Tests: `model-switch-verify` S19-S22 (the official table cell by cell, the four switches above, the text, a model the table does not name) and `default-models-verify` D6, which fails when a default model of Claude Code has no row. S19-S21 and D6 failed on the 1.65.7 code.
+  - Task: fable-director-thinking-56-28-12.
 - **1.65.7 — the plugin knows Claude Opus 5.6 and Claude Sonnet 5.6, the default models since Claude Code 2.1.354.**
   - **Why:** on 1.65.6 every session on Opus 5.6 was told to go back to Opus 5.5, its cache reads were counted at 0.1× instead of 0.05×, and the subagent effort warning quoted the level saved for a 5.5 model. No test noticed, because the tests named the same model ids as the code.
   - **`model-economics.json`.** New rows for `claude-opus-5-6` and `claude-sonnet-5-6`: cache reads at 0.05× (price list read on 2026-12-28). `claude-haiku-5-5` gets a row too, at the 0.1× it already had by default, so that every default model has one.

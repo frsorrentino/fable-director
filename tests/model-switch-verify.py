@@ -2,7 +2,7 @@
 """Verifica deterministica — hook PreModelSwitch/PostModelSwitch (1.39.0).
 
   S1 Pre, cache calda, contesto grande: exit 1 (avviso, mai blocco), stderr
-     con from→to, token re-cached e (da Fable 5.1 e 5.2) i thinking block persi
+     con from→to, token re-cached e i thinking block che il nuovo modello non legge
   S2 Pre, stesso modello: exit 0, silenzio
   S3 Pre, cache fredda e contesto piccolo: exit 0, silenzio, ma evento loggato
   S4 telemetria: evento `reversal` {kind: model_switch, from, to}
@@ -13,6 +13,10 @@
   S17 da Fable 5.2 (anche [1m]) a Opus 5.5: i thinking block di Fable 5.2 si perdono
   S18 da Fable 5.1 a Fable 5.2: avviso di re-cache, ma niente thinking block persi
       (Fable 5.2 li legge; model-migration.md della skill claude-api) (1.64.5)
+  S19-S22 (fable-director-thinking-56-28-12) la tabella «Which model switches keep
+      the reasoning» di platform.claude.com, casella per casella, riscritta qui a
+      parte dal codice; i quattro cambi provati il 28/12; il testo dell'avviso;
+      un modello che la tabella non nomina → l'avviso non ne parla
 
 Usage: python3 tests/model-switch-verify.py   (exit 0 = all green)
 """
@@ -252,6 +256,52 @@ r = run([str(HOOK)], home, payload(from_model="claude-fable-5-1", to_model="clau
 check("S18 da Fable 5.1 a Fable 5.2: re-cache avvisato, thinking block no (la 5.2 li legge)",
       r.returncode == 1 and "fable-5-1 → fable-5-2" in r.stderr and "280.000" in r.stderr
       and "thinking blocks" not in r.stderr, f"rc={r.returncode} err={r.stderr!r}")
+
+# S19-S22 (1.65.8): la tabella ufficiale, letta il 28/12/2026. «x» = i blocchi
+# si leggono. Colonne nell'ordine della pagina, piu' Opus 5, Fable 5 e Sonnet 5
+# dalla sezione «Earlier models».
+COLS = ["fable-5-2", "fable-5-1", "opus-5-6", "opus-5-5", "sonnet-5-6", "sonnet-5-5",
+        "haiku-5-5", "opus-5", "fable-5", "sonnet-5"]
+TABLE = {"fable-5-2":  "x.x.......",
+         "fable-5-1":  "xx........",
+         "fable-5":    "xx......x.",
+         "opus-5-6":   "..x.......",
+         "opus-5-5":   "xxxxx.....",
+         "opus-5":     "xxxxx..xx.",
+         "sonnet-5-6": "..x.x.....",
+         "sonnet-5-5": "x.xxxx....",
+         "haiku-5-5":  "x.xxxxx...",
+         "sonnet-5":   "xxxxxxxxxx",
+         "opus-4-8":   "xxxxxxxxxx"}
+spec = importlib.util.spec_from_file_location("ms", HOOK)
+ms = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ms)
+wrong = [f"{s} → {d}: {ms.thinking_lost('claude-' + s, 'claude-' + d + v)}"
+         for s, row in TABLE.items() for d, cell in zip(COLS, row)
+         for v in ("", "[1m]", "-20261221")
+         if bool(ms.thinking_lost("claude-" + s, "claude-" + d + v)) != (cell == ".")]
+check("S19 thinking_lost = tabella ufficiale, 11 partenze per 10 arrivi (anche [1m] e datati)",
+      not wrong, "; ".join(wrong[:12]))
+
+
+def warn(a, b):
+    r = run([str(HOOK)], home, payload(from_model=f"claude-{a}[1m]", to_model=f"claude-{b}[1m]"))
+    return r.stderr if r.returncode == 1 and "280.000" in r.stderr else f"rc={r.returncode} {r.stderr}"
+
+
+four = {(a, b): warn(a, b) for a, b in (("fable-5-2", "opus-5-6"), ("opus-5-6", "fable-5-2"),
+                                        ("opus-5-6", "opus-5-5"), ("sonnet-5-6", "opus-5-5"))}
+check("S20 i quattro cambi: silenzio da Fable 5.2 a Opus 5.6, avviso negli altri tre",
+      "thinking" not in four["fable-5-2", "opus-5-6"]
+      and "Opus 5.6 thinking blocks" in four["opus-5-6", "fable-5-2"]
+      and "Opus 5.6 thinking blocks" in four["opus-5-6", "opus-5-5"]
+      and "Sonnet 5.6 thinking blocks" in four["sonnet-5-6", "opus-5-5"], str(four))
+check("S21 l'avviso dice che la conversazione resta e che tornando indietro si rileggono",
+      "from scratch" not in str(four) and "conversation" in four["opus-5-6", "fable-5-2"]
+      and "back on Opus 5.6" in four["opus-5-6", "fable-5-2"], str(four))
+new = [warn("opus-5-6", "opus-9-9"), warn("opus-9-9", "opus-5-6")]
+check("S22 modello che la tabella non nomina: re-cache avvisato, thinking block taciuti",
+      all("280.000" in w and "thinking" not in w for w in new), str(new))
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

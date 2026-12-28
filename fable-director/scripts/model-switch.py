@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Hook PreModelSwitch / PostModelSwitch (Claude Code >= 2.1.251): un cambio di
 modello a meta' sessione invalida il prompt cache (il contesto viene riscritto
-in cache al prossimo turno) e, partendo da Claude Fable 5.1 o 5.2, fa cadere i
-suoi thinking block quando il modello di destinazione non li legge
-(THINKING_READERS). Misurato (reset-cause.py,
+in cache al prossimo turno) e lascia non letti i thinking block del modello di
+partenza quando quello di destinazione non li legge (THINKING_READERS). Misurato (reset-cause.py,
 2026-08-11..09-01): 31 reset su 207 vengono da un cambio modello, re-cache
 mediano 280k token.
 
@@ -41,6 +40,7 @@ numeri inventati.
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -80,24 +80,52 @@ FALLBACK_WAIT_S = 2.0   # la riga di sistema puo' arrivare nel jsonl dopo l'hook
 TAIL_BYTES = 256 * 1024
 
 
-# Chi legge i thinking block di un Fable (skill claude-api, model-migration.md,
-# 11/2026): quelli di Fable 5.1 solo Mythos 5.1 e i due 5.2; quelli di Fable 5.2
-# solo Mythos 5.2, nessun modello uscito prima. Ogni altro modello li scarta e
-# riparte da zero. Prefisso dell'id base → (nome a schermo, prefissi dei lettori).
+# Chi legge i thinking block di chi: tabella «Which model switches keep the
+# reasoning» e sezione «Earlier models» di
+# platform.claude.com/docs/en/build-with-claude/preserved-thinking (28/12/2026).
+# Modello di partenza → modelli che ne leggono i blocchi, lui compreso. Fino alla
+# 1.65.7 c'erano solo Fable 5.1 e 5.2: l'avviso taceva lasciando Opus 5.6 e
+# dava per persi verso Opus 5.6 i blocchi di Fable 5.2, che Opus 5.6 legge. Un
+# modello predefinito senza riga fa fallire tests/default-models-verify.py.
+_F52 = ("claude-fable-5-2", "claude-mythos-5-2")
+_F51 = ("claude-fable-5-1", "claude-mythos-5-1")
+_F5 = ("claude-fable-5", "claude-mythos-5")
+_O56, _O55, _S56, _S55 = ("claude-opus-5-6", "claude-opus-5-5",
+                          "claude-sonnet-5-6", "claude-sonnet-5-5")
 THINKING_READERS = {
-    "claude-fable-5-1": ("Fable 5.1", ("claude-mythos-5-1", "claude-fable-5-2",
-                                       "claude-mythos-5-2")),
-    "claude-fable-5-2": ("Fable 5.2", ("claude-mythos-5-2",)),
+    **dict.fromkeys(_F52, (*_F52, _O56)),
+    **dict.fromkeys(_F51, (*_F52, *_F51)),
+    **dict.fromkeys(_F5, (*_F52, *_F51, *_F5)),
+    _O56: (_O56,),
+    _O55: (*_F52, *_F51, _O56, _O55, _S56),
+    "claude-opus-5": (*_F52, *_F51, _O56, _O55, _S56, "claude-opus-5", *_F5),
+    _S56: (_O56, _S56),
+    _S55: (*_F52, _O56, _O55, _S56, _S55),
+    "claude-haiku-5-5": (*_F52, _O56, _O55, _S56, _S55, "claude-haiku-5-5"),
 }
+# Opus 4.8, Sonnet 5, Haiku 4.5 e precedenti: i loro blocchi li legge ogni
+# modello, loro leggono solo quelli di questo gruppo.
+EARLIER = re.compile(r"claude-(?:(?:opus|haiku|sonnet)-4\b|sonnet-5$|3-)")
 
 
 def thinking_lost(from_m, to_m):
-    """Nome del Fable i cui thinking block si perdono passando a to_m, o None."""
-    src, dst = base_id(from_m), base_id(to_m)
-    for prefix, (name, readers) in THINKING_READERS.items():
-        if src.startswith(prefix):
-            return None if dst.startswith(readers) else name
-    return None
+    """Nome del modello i cui thinking block to_m non legge, o None. None anche
+    quando la tabella non nomina uno dei due: l'avviso non inventa."""
+    src, dst = undated(from_m), undated(to_m)
+    readers = THINKING_READERS.get(src)
+    if not readers or dst in readers:
+        return None
+    if dst not in THINKING_READERS and not EARLIER.match(dst):
+        return None
+    family, *version = src.split("-")[1:]
+    return f"{family.capitalize()} {'.'.join(version)}"
+
+
+def undated(model):
+    """Id base senza prefisso del fornitore ne' data: la chiave della tabella."""
+    m = base_id(model)
+    found = re.search(r"claude-[a-z]+(?:-\d{1,2})+(?!\d)", m)
+    return found.group(0) if found else m
 
 
 def base_id(model):
@@ -331,8 +359,9 @@ def main():
         parts.append(f"~{fmt(ctx)} tokens re-cached on the next turn{cost}")
     lost = thinking_lost(from_m, to_m)
     if lost:
-        parts.append(f"{lost} thinking blocks are dropped on the new model "
-                     "(it re-plans from scratch)")
+        # L'API li scarta per la singola richiesta, senza toccare la storia.
+        parts.append(f"{lost} thinking blocks are not read by the new model (it still "
+                     f"sees the conversation; back on {lost} they are read again)")
     msg = " — ".join([parts[0] + " " + parts[1]] + parts[2:]) if len(parts) > 1 else parts[0]
     print(msg + ". Switch proceeds; logged as a reversal.", file=sys.stderr)
     return 1  # "show stderr to user only and continue": mai 2

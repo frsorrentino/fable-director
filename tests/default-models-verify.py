@@ -14,9 +14,11 @@ model»). Per ogni famiglia vale la voce piu' recente.
   D2 ogni predefinito ha la sua riga in model-economics.json
   D3 advice.py propone l'Opus e il Fable predefiniti, e ne conosce il nome
   D4 il gate risolve ogni alias nel predefinito della sua famiglia
-  D5 controprova: un modello inventato, senza righe, viene segnalato in D2-D4
+  D5 controprova: un modello inventato, senza righe, viene segnalato in D2-D4 e D6
+  D6 model-switch.py sa chi legge i suoi thinking block
+     (fable-director-thinking-56-28-12)
 
-Senza changelog (macchina senza Claude Code) D1-D4 si saltano, e lo si scrive;
+Senza changelog (macchina senza Claude Code) D1-D4 e D6 si saltano, e lo si scrive;
 D5 gira sempre.
 
 Usage: python3 tests/default-models-verify.py   (exit 0 = all green)
@@ -68,6 +70,7 @@ def defaults(text):
 ROWS = json.loads((PLUGIN / "model-economics.json").read_text(encoding="utf-8"))["models"]
 adv = load("advice", "advice.py")
 gate = load("gate", "pre-delegation-gate.py")
+switch = load("switch", "model-switch.py")
 
 
 def no_economics(d):
@@ -84,9 +87,13 @@ def no_alias(d):
     return [m for f, m in d.items() if table.get(f) != m]
 
 
+def no_readers(d):
+    return [m for m in d.values() if m not in switch.THINKING_READERS]
+
+
 src = changelog()
 if src is None:
-    print("SKIP  D1-D4: nessun changelog di Claude Code su questa macchina")
+    print("SKIP  D1-D4 e D6: nessun changelog di Claude Code su questa macchina")
 else:
     d = defaults(src.read_text(encoding="utf-8", errors="replace"))
     check("D1 changelog letto: un predefinito per famiglia", set(FAMILIES) <= set(d), f"{src}: {d}")
@@ -96,6 +103,8 @@ else:
           f"non proposti: {no_advice(d)} (OPUS={adv.OPUS}, FABLE={adv.FABLE})")
     check("D4 il gate risolve gli alias nei predefiniti", not no_alias(d),
           f"non risolti: {no_alias(d)}")
+    check("D6 model-switch.py ha la riga di ogni predefinito in THINKING_READERS", not no_readers(d),
+          f"senza riga: {no_readers(d)}")
 
 NEW = """## 9.9.1
 - Added Claude Opus 9.9 (`claude-opus-9-9`), now the default Opus model on most plans — 1M context
@@ -104,7 +113,8 @@ NEW = """## 9.9.1
 """
 n = defaults(NEW)
 check("D5 controprova: un predefinito senza righe viene segnalato",
-      n == {"opus": "claude-opus-9-9"} and no_economics(n) and no_advice(n) and no_alias(n),
+      n == {"opus": "claude-opus-9-9"} and no_economics(n) and no_advice(n) and no_alias(n)
+      and no_readers(n),
       f"{n} {no_economics(n)} {no_advice(n)} {no_alias(n)}")
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
