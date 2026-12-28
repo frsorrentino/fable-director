@@ -181,15 +181,35 @@ check("H12b evento effort_mismatch con origine 'model_default'",
       any('"origin": "model_default"' in e for e in events("effort_mismatch")),
       str(events("effort_mismatch")))
 (home / ".claude" / "settings.json").write_text(json.dumps(
-    {"modelSettings": {"claude-sonnet-5-5": {"effortLevel": "medium"}}}))
+    {"modelSettings": {"claude-sonnet-5-6": {"effortLevel": "medium"}}}))
 r13 = gate(P_SONNET)
 check("H13 modello diverso con modelSettings → effort salvato 'medium'",
       "effort mismatch" in r13.stdout and "saved for that model 'medium'" in r13.stdout, r13.stdout)
 (home / ".claude" / "settings.json").write_text(json.dumps(
-    {"modelSettings": {"claude-sonnet-5-5": {"effortLevel": "low"}}}))
+    {"modelSettings": {"claude-sonnet-5-6": {"effortLevel": "low"}}}))
 r13b = gate(P_SONNET)
 check("H13b effort salvato = dichiarato → silenzio",
       "effort mismatch" not in r13b.stdout, r13b.stdout)
+# fable-director-modelli-56-28-12: dalla 2.1.354 il livello salvato per il 5.5
+# non passa al 5.6; l'alias «sonnet» indica il 5.6. Fino alla 1.65.6 il cancello
+# confrontava la famiglia, e qui diceva «saved for that model 'medium'».
+(home / ".claude" / "settings.json").write_text(json.dumps(
+    {"modelSettings": {"claude-sonnet-5-5": {"effortLevel": "medium"}}}))
+r13c = gate(P_SONNET)
+check("H13c solo la voce del 5.5 → non vale per il 5.6: default del modello",
+      "effort mismatch" in r13c.stdout and "default effort" in r13c.stdout
+      and "saved for that model" not in r13c.stdout, r13c.stdout)
+(home / ".claude" / "settings.json").write_text(json.dumps(
+    {"modelSettings": {"claude-sonnet-5-6": {"effortLevel": "high"},
+                       "claude-sonnet-5-5": {"effortLevel": "medium"}}}))
+r13d = gate(P_SONNET)
+check("H13d voci del 5.6 e del 5.5 → vale quella del 5.6, anche se l'altra viene dopo",
+      "saved for that model 'high'" in r13d.stdout, r13d.stdout)
+env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = "us.anthropic.claude-sonnet-5-5-20261001-v1:0"
+r13e = gate(P_SONNET)
+del env["ANTHROPIC_DEFAULT_SONNET_MODEL"]
+check("H13e alias spostato da ANTHROPIC_DEFAULT_SONNET_MODEL → vale la voce di quel modello",
+      "saved for that model 'medium'" in r13e.stdout, r13e.stdout)
 (home / ".claude" / "settings.json").unlink()
 r14 = gate({**P_SONNET, "tool_input": {"subagent_type": "general-purpose", "model": "opus"}})
 check("H14 stessa famiglia della sessione → eredita la sessione (low = dichiarato), silenzio",

@@ -19,6 +19,8 @@ per record (message.model), mai cachato a inizio sessione.
   M7 session-cost-report: colonna eq per modello e totale = somma righe
   M1c shipped: claude-sonnet-5-5 0.05 (listino Claude Code 2.1.296), sonnet-5 0.1
   M1d shipped: claude-fable-5-2 0.025 (listino Claude Code 2.1.321), fable-5 0.1
+  M1e shipped: claude-opus-5-6 e claude-sonnet-5-6 0.05 (listino del 2026-12-28),
+     anche nel costo in eq (fable-director-modelli-56-28-12)
   M8 session-cost-report: scritture in cache da un'ora a 2× nella riga del modello
 
 Usage: python3 tests/model-economics-verify.py   (exit 0 = all green)
@@ -105,6 +107,12 @@ check("M1d shipped: fable-5-2 0.025 ([1m] e datato inclusi), output 5×, scrittu
       and fdt.eq_mult("claude-fable-5-2")["cache_create_1h"] == 2.0
       and fdt.eq_mult("claude-fable-5")["cache_read"] == 0.1,
       f"{fdt.eq_mult('claude-fable-5-2')} / {fdt.eq_mult('claude-fable-5')}")
+
+check("M1e shipped: opus-5-6 e sonnet-5-6 0.05 ([1m] e datati inclusi), anche in eq_tokens",
+      all(fdt.eq_mult(m + v)["cache_read"] == 0.05
+          for m in ("claude-opus-5-6", "claude-sonnet-5-6") for v in ("", "[1m]", "-20261221"))
+      and fdt.eq_tokens(0, 0, 1_000_000, 0, model="claude-opus-5-6[1m]") == 50_000,
+      f"{fdt.eq_mult('claude-opus-5-6')} / {fdt.eq_mult('claude-sonnet-5-6')}")
 
 # M2 — prefisso più lungo
 check("M2 prefisso: variante datata ricade su fable 0.025, fable-5 resta 0.1",

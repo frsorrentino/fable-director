@@ -2,19 +2,19 @@
 """Verifica deterministica — consiglio di modello ed effort per sessione (1.56.0,
 contratto claude-master 1.37 parte A).
 
-  A1 quota 5h ≥ 90% su Fable → Opus 5.5 medium, differs, reason ≤ 200
-  A2 settimana ≥ 85% → Opus 5.5 medium
-  A3 finestra premium (plan fraction) ≥ 80% su Fable → Opus 5.5 high + /advisor fable
+  A1 quota 5h ≥ 90% su Fable → Opus 5.6 medium, differs, reason ≤ 200
+  A2 settimana ≥ 85% → Opus 5.6 medium
+  A3 finestra premium (plan fraction) ≥ 80% su Fable → Opus 5.6 high + /advisor fable
   A4 quota ok, Fable high → nessun cambio, differs false
   A5 effort xhigh/max con quota ≥ 70% → high; sotto il 70% resta (scelta voluta)
-  A6 modello non di punta come sessione principale → Opus 5.5
+  A6 modello non di punta come sessione principale → Opus 5.6
   A7 when: contesto fresco e nessun budget → now; contesto pieno o budget aperto → next_task
   A8 switch_cost_tokens = ctx_tokens; source fable-director; at intero
   A9 quota assente → nessun numero inventato, xhigh resta
   A10 CLI --session riscrive l'advice nello snapshot (scrittura atomica, altre chiavi intatte)
   A11 statusline reale: lo snapshot porta account, cwd e advice
   A12-A18 importanza del lavoro (1.64.0): alta → Fable 5.2 high/xhigh (5.1 fino
-      alla 1.64.4), media → Opus 5.5 high, bassa → scelta attuale; quota e
+      alla 1.64.4), media → Opus 5.6 high, bassa → scelta attuale; quota e
       finestra Fable restano sopra
   A19-A22 fonti: registro di supervisor (cartella piu vicina, 24 h), poi
       «stakes» in .fd-perimeter.json o nel perimeter.json globale
@@ -22,6 +22,8 @@ contratto claude-master 1.37 parte A).
   A24-A27 Fable 5.2 (1.64.5): ogni claude-fable-5-x e di punta; una sessione 5.2
       senza importanza resta su Fable 5.2 (anche [1m]); alta propone Fable 5.2 da
       Opus, da 5.2 e da 5.1; la finestra Fable vale anche da Fable 5.1
+  A28-A30 Opus 5.6 predefinito (1.65.7): una sessione 5.6 resta sul 5.6, nessuna
+      regola propone il 5.5, una sessione 5.5 resta di punta
 
 Dalla 1.64.5 le sessioni di prova girano su Fable 5.2, il Fable predefinito.
 
@@ -62,7 +64,8 @@ spec = importlib.util.spec_from_file_location("advice", ADV)
 adv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adv)
 
-FABLE51, FABLE, OPUS = "claude-fable-5-1", "claude-fable-5-2", "claude-opus-5-5"
+FABLE51, FABLE, OPUS = "claude-fable-5-1", "claude-fable-5-2", "claude-opus-5-6"
+OPUS55 = "claude-opus-5-5"
 NOW = 1_791_223_253
 
 
@@ -174,7 +177,7 @@ check("A15 alta: max scelto resta sotto il 70%, a 72% → high; xhigh al 60% res
 
 a = adv.compute(snap(model=FABLE, effort="high"), q(), {}, False, NOW, importance=MEDIA)
 b = adv.compute(snap(model=OPUS, effort="low"), q(), {}, False, NOW, importance=MEDIA)
-check("A16 media → Opus 5.5 high (da Fable high e da Opus low)",
+check("A16 media → Opus 5.6 high (da Fable high e da Opus low)",
       a["model"] == OPUS and a["effort"] == "high" and b["model"] == OPUS
       and b["effort"] == "high" and "importanza media" in a["reason"], f"{a} {b}")
 
@@ -195,7 +198,7 @@ check("A18 alta ma finestra Fable ≥80% → Opus (effort al massimo high) + /ad
 a = adv.compute(snap(model=FABLE, effort="high", ctx=120_000), {"weekly_used_pct": 30}, {},
                 False, NOW)
 b = adv.compute(snap(model=FABLE + "[1m]", effort="xhigh"), q(), {}, False, NOW)
-check("A24 Fable 5.2 senza importanza → resta Fable 5.2 (anche [1m]), niente Opus 5.5",
+check("A24 Fable 5.2 senza importanza → resta Fable 5.2 (anche [1m]), niente Opus 5.6",
       a["model"] == FABLE and a["differs"] is False and "Opus" not in a["reason"]
       and "Fable 5.2 high" in a["reason"] and b["model"] == FABLE + "[1m]"
       and b["differs"] is False, f"{a} {b}")
@@ -215,6 +218,31 @@ check("A26 Fable 5.1 resta di punta (niente Opus); con importanza alta → Fable
 a = adv.compute(snap(model=FABLE51), q(w=42), {"premium_weekly_fraction": 0.5}, False, NOW)
 check("A27 finestra Fable ≥80% anche da Fable 5.1 → Opus high + /advisor fable",
       a["model"] == OPUS and a["effort"] == "high" and "/advisor fable" in a["reason"], str(a))
+
+# --- fable-director-modelli-56-28-12: Opus 5.6 e il predefinito ---------------
+# Riprodotto il 28/12 sulla 1.65.6: ogni sessione su claude-opus-5-6 riceveva
+# «la sessione principale pianifica e verifica: Opus 5.5», differs vero.
+a = adv.compute(snap(model=OPUS, effort="high", ctx=120_000), q(), {}, False, NOW)
+b = adv.compute(snap(model=OPUS + "[1m]", effort="medium"), q(), {}, False, NOW)
+check("A28 sessione su Opus 5.6 (anche [1m]) → resta, nessuna differenza, mai il 5.5",
+      a["model"] == OPUS and a["differs"] is False and "Opus 5.6 high va bene" in a["reason"]
+      and b["model"] == OPUS + "[1m]" and b["differs"] is False
+      and "5.5" not in a["reason"] + b["reason"], f"{a} {b}")
+
+every = [adv.compute(snap(model=m, effort="max"), quota, plan, False, NOW, burn=burn, importance=i)
+         for m in (OPUS, FABLE, "claude-sonnet-5-6", "claude-haiku-5-5")
+         for quota, plan, burn in ((q(), {}, None), (q(r=92), {}, None), (q(w=88), {}, None),
+                                   (q(w=42), {"premium_weekly_fraction": 0.5}, None),
+                                   ({"weekly_used_pct": 30}, {}, 99.0))
+         for i in (None, ALTA, MEDIA, BASSA)]
+check("A29 nessuna regola propone Opus 5.5 a chi sta su un altro modello",
+      not [x for x in every if x["model"].startswith(OPUS55) or "Opus 5.5" in x["reason"]]
+      and any(x["model"] == OPUS and "Opus 5.6" in x["reason"] for x in every),
+      str([x for x in every if "5.5" in x["reason"]][:3]))
+
+a = adv.compute(snap(model=OPUS55 + "[1m]", effort="high"), q(), {}, False, NOW)
+check("A30 sessione su Opus 5.5 → di punta: resta, col suo nome",
+      a["model"] == OPUS55 + "[1m]" and a["differs"] is False, str(a))
 
 # A19-A22: le fonti dell'importanza
 t = Path(tempfile.mkdtemp(prefix="fd-imp"))
@@ -265,7 +293,7 @@ check("A22 senza registro: «stakes» nel perimeter.json globale; altrove nessun
 # A23 statusline reale: lo snapshot porta il consiglio di importanza
 reg.write_text(json.dumps({"version": 1, "updated_at": int(time.time()), "dirs": {
     str(home): {"importance": "alta", "task": "acme-ricorso", "why": "ricorso in appello"}}}))
-payload3 = dict(payload, session_id="s3", model={"id": OPUS, "display_name": "Opus 5.5"},
+payload3 = dict(payload, session_id="s3", model={"id": OPUS, "display_name": "Opus 5.6"},
                 effort={"level": "medium"})
 env3 = dict(env, USERPROFILE=str(home), CM_IMPORTANCE_FILE=str(reg), FD_SL_HEAVY_S="0")
 r = subprocess.run([BASH, str(SCRIPTS / "statusline-ctx.sh")], input=json.dumps(payload3),

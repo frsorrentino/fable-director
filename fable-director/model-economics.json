@@ -6,6 +6,7 @@
     "Override utente: ~/.claude/fable-director/model-economics.json (stessa forma; 'models' si fonde, 'default' si sovrascrive per chiave).",
     "Modello nuovo = una riga in 'models'; la policy non si tocca.",
     "Fonte tariffe: listino Anthropic 2026-09 — cache read 0.1x input salvo le righe in 'models': 0.025x su Claude Fable 5.1 ($0.25/MTok su $10), 0.025x su Claude Fable 5.2 ($0.20/MTok su $8, note di rilascio Claude Code 2.1.321), 0.05x su Claude Opus 5.5 ($0.20/MTok su $4, note di rilascio Claude Code 2.1.280), 0.05x su Claude Sonnet 5.5 ($0.10/MTok su $2, note di rilascio Claude Code 2.1.296).",
+    "Listino letto il 2026-12-28 (platform.claude.com/docs/en/about-claude/pricing): 0.05x su Claude Opus 5.6 ($0.20/MTok su $4) e su Claude Sonnet 5.6 ($0.10/MTok su $2), scritture 1.25x e 2x come il default. Claude Haiku 5.5 e' a 0.1x ($0.01/MTok su $0.10), come il default: la riga c'e' perche' ogni modello predefinito di Claude Code ne ha una (tests/default-models-verify.py).",
     "Scritture in cache: 1.25x per la durata di cinque minuti (cache_create), 2x per quella di un'ora (cache_create_1h, sulla quota usage.cache_creation.ephemeral_1h_input_tokens); un record senza la quota vale tutto 1.25x.",
     "cache_create e cache_create_1h di Claude Opus 5.5 non dichiarati dal listino citato: restano i default finche' non sono verificati."
   ],
@@ -14,6 +15,9 @@
     "claude-fable-5-1": {"cache_read": 0.025},
     "claude-fable-5-2": {"cache_read": 0.025},
     "claude-opus-5-5": {"cache_read": 0.05},
-    "claude-sonnet-5-5": {"cache_read": 0.05}
+    "claude-opus-5-6": {"cache_read": 0.05},
+    "claude-sonnet-5-5": {"cache_read": 0.05},
+    "claude-sonnet-5-6": {"cache_read": 0.05},
+    "claude-haiku-5-5": {"cache_read": 0.1}
   }
 }

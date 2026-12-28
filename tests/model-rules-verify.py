@@ -11,6 +11,8 @@
   R8 --json strutturato
   R9 --audit-file: le righe Signals: della guida prompt-audit greppano la superficie (riga e regex), exit invariato
   R10 --audit-signals senza guida trovata → STATUS: unavailable, non tace
+  R11 regole di Opus 5.6 (fable-director-modelli-56-28-12): regola che toglie la
+      grammatica → segnalata; «step by step» segnalato, salvo su una riga di calcoli
 
 Usage: python3 tests/model-rules-verify.py   (exit 0 = all green)
 """
@@ -154,6 +156,25 @@ check("R9b --json porta audit_signals con source e risultati",
 r10 = run(home9, "--model", "claude-opus-5-5", "--audit-file", str(home9 / "missing.md"))
 check("R10 guida assente → STATUS: unavailable, exit invariato",
       r10.returncode == 0 and "STATUS: unavailable" in r10.stdout, r10.stdout)
+
+# R11
+home11 = Path(tempfile.mkdtemp(prefix="fd-rules-"))
+account(home11, ".claude", settings={"switchModelsOnFlag": True}, kernel=GOOD_KERNEL,
+        claude_md=GOOD_MD + "Drop articles, fragments are fine.\n"      # riga 6
+        + "Ometti gli articoli.\n"                                     # riga 7
+        + "Work step by step.\n"                                       # riga 8
+        + "Before you give a number, work the calculation out step by step.\n"
+        + "Drop the articles table before the import; check the grammar of the text.\n")
+o11 = run(home11, "--model", "claude-opus-5-6[1m]").stdout
+o11b = run(home11, "--model", "claude-opus-5-5").stdout
+check("R11 Opus 5.6: grammatica tolta alle righe 6 e 7, step by step alla 8 e non ai calcoli",
+      "== claude-opus-5-6 — ~/.claude" in o11
+      and "no-dropped-grammar  ~/.claude/CLAUDE.md:6" in o11
+      and "no-dropped-grammar  ~/.claude/CLAUDE.md:7" in o11
+      and "no-think-hard  ~/.claude/CLAUDE.md:8" in o11
+      and "no-think-hard  ~/.claude/CLAUDE.md:9" not in o11 and "CLAUDE.md:10" not in o11
+      and "no-dropped-grammar" not in o11b and "no-think-hard  ~/.claude/CLAUDE.md:9" in o11b,
+      o11 + o11b)
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

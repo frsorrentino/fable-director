@@ -4,17 +4,17 @@
 chiave "advice", e lo mostra nei selettori «Modello» ed «Effort» dell'app.
 
 Regole (la prima che scatta vince; deterministiche, zero token):
-  1. quota 5h >= 90%            -> Opus 5.5, effort al massimo medium
+  1. quota 5h >= 90%            -> Opus 5.6, effort al massimo medium
      (senza 5 ore: consumo sopra soglia, quota_pace.py -> stessa proposta)
-  2. settimana >= 85%           -> Opus 5.5, effort al massimo medium
-  3. su Fable, finestra premium -> Opus 5.5 high + /advisor fable: Opus esegue,
+  2. settimana >= 85%           -> Opus 5.6, effort al massimo medium
+  3. su Fable, finestra premium -> Opus 5.6 high + /advisor fable: Opus esegue,
      (7D / premium_weekly_fraction  Fable giudica (bound dichiarato in
      di plan-<acct>.json) >= 80%   plan-<acct>.json, mai una misura)
      (anche fuori da Fable quando l'importanza alta proporrebbe Fable)
   4. importanza del lavoro (1.64.0), asse 2 della policy (costo dell'errore):
        alta  -> Fable 5.2 almeno high; xhigh se la settimana e sotto il 50%
                 (anche da Fable 5.1: la 5.2 costa meno e ne legge i thinking block)
-       media -> Opus 5.5 almeno high
+       media -> Opus 5.6 almeno high
        bassa -> nessuna proposta da qui (le regole sotto)
      L'effort scelto sopra la proposta resta, salvo quota >= 70% (-> high);
      max non si propone mai: e una scelta della persona, per gli atti finali.
@@ -28,9 +28,9 @@ Regole (la prima che scatta vince; deterministiche, zero token):
           della cartella o di una sopra ("alta" oppure {"level": "alta",
           "why": "pratica legale"}), poi "stakes": {"/cartella": ...} nel
           globale ~/.claude/fable-director/perimeter.json.
-  5. sessione principale non di punta -> Opus 5.5: la principale pianifica e
-     verifica, l'esecuzione va agli agenti. Di punta: Opus 5.5 e ogni Fable 5.x
-     (claude-fable-5-1, claude-fable-5-2, ...), dalla 1.64.5
+  5. sessione principale non di punta -> Opus 5.6: la principale pianifica e
+     verifica, l'esecuzione va agli agenti. Di punta: Opus 5.6, Opus 5.5 e ogni
+     Fable 5.x (claude-fable-5-1, claude-fable-5-2, ...)
   6. effort xhigh/max, con 5h o settimana >= 70% -> high: consuma quota in
      silenzio. Sotto il 70% (o senza dati di quota) il max scelto apposta resta.
   altrimenti la scelta attuale.
@@ -58,10 +58,16 @@ import quota_pace  # noqa: E402
 # FABLE e il Fable che si propone: Fable 5.2, predefinito da Claude Code 2.1.321
 # (8/40 $ per Mtok contro i 10/50 della 5.1). Fino alla 1.64.4 qui c'era solo
 # claude-fable-5-1, e una sessione su claude-fable-5-2 risultava «non di punta».
-FABLE, OPUS = "claude-fable-5-2", "claude-opus-5-5"
+# OPUS e l'Opus che si propone: Opus 5.6, predefinito da Claude Code 2.1.354, allo
+# stesso prezzo del 5.5. Fino alla 1.65.6 qui c'era claude-opus-5-5, e ogni
+# sessione su 5.6 riceveva il consiglio di tornare al 5.5. Un modello predefinito
+# nuovo che manca qui fa fallire tests/default-models-verify.py.
+FABLE, OPUS = "claude-fable-5-2", "claude-opus-5-6"
+OPUS55 = "claude-opus-5-5"                # resta di punta, non si propone piu
 FABLE_FAMILY = "claude-fable-5-"          # ogni Fable 5.x e di punta
-TOP = (FABLE_FAMILY, OPUS)
-NAMES = {FABLE: "Fable 5.2", "claude-fable-5-1": "Fable 5.1", OPUS: "Opus 5.5"}
+TOP = (FABLE_FAMILY, OPUS, OPUS55)
+NAMES = {FABLE: "Fable 5.2", "claude-fable-5-1": "Fable 5.1",
+         OPUS: "Opus 5.6", OPUS55: "Opus 5.5"}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FRESH_CTX = 50_000
 LIVE_S = 6 * 3600
@@ -112,17 +118,17 @@ def compute(snap, quota, plan, budget_open, now, burn=None, importance=None):
         reset = quota.get("five_hour_resets_at")
         at = time.strftime(" fino al reset delle %H:%M", time.localtime(int(reset))) \
             if reset else ""
-        why = f"quota 5h al {r:.0f}%: Opus 5.5 a effort {e}{at}; al muro /low-priority"
+        why = f"quota 5h al {r:.0f}%: {_name(OPUS)} a effort {e}{at}; al muro /low-priority"
     elif w is not None and w >= 85:
         m, e = OPUS, _cap(effort, "medium")
-        why = f"settimana al {w:.0f}%: Opus 5.5 a effort {e} per i lavori nuovi"
+        why = f"settimana al {w:.0f}%: {_name(OPUS)} a effort {e} per i lavori nuovi"
     elif r is None and burn and burn >= quota_pace.burn_ceiling():
         m, e = OPUS, _cap(effort, "medium")
-        why = (f"consumo {burn:.1f}%/h, sopra il ritmo settimanale: Opus 5.5 a effort {e} "
+        why = (f"consumo {burn:.1f}%/h, sopra il ritmo settimanale: {_name(OPUS)} a effort {e} "
                f"per i lavori nuovi")
     elif (is_fable or level == "alta") and w is not None and frac and w / frac >= 80:
         m, e = OPUS, _cap(effort, "high")
-        why = (f"finestra Fable ≤{min(100, w / frac):.0f}%: Opus 5.5 esegue, "
+        why = (f"finestra Fable ≤{min(100, w / frac):.0f}%: {_name(OPUS)} esegue, "
                f"/advisor fable per i giudizi")
         if level == "alta":
             why = f"{_imp_label(imp)}, ma {why}"
@@ -133,10 +139,10 @@ def compute(snap, quota, plan, budget_open, now, burn=None, importance=None):
         why = f"{_imp_label(imp)}: {_name(FABLE)} {e}{quota_s}"
     elif level == "media":
         m, e = OPUS, _at_least(effort, "high", hot)
-        why = f"{_imp_label(imp)}: Opus 5.5 {e}"
+        why = f"{_imp_label(imp)}: {_name(OPUS)} {e}"
     elif base and not any(base.startswith(t) for t in TOP):
         m, e = OPUS, _cap(effort, "high")
-        why = "la sessione principale pianifica e verifica: Opus 5.5; l'esecuzione va agli agenti"
+        why = f"la sessione principale pianifica e verifica: {_name(OPUS)}; l'esecuzione va agli agenti"
     elif effort in ("xhigh", "max") and max(r or 0, w or 0) >= 70:
         m, e = model, "high"
         level = f"5h {r:.0f}%, settimana {w or 0:.0f}%" if r is not None else f"settimana {w or 0:.0f}%"

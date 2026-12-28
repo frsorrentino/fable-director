@@ -1065,6 +1065,25 @@ def model_family(model):
     return m
 
 
+# Il modello che un alias indica in Claude Code (2.1.354): i predefiniti di ogni
+# famiglia. Un predefinito nuovo che manca qui fa fallire
+# tests/default-models-verify.py.
+ALIAS_MODELS = {"fable": "claude-fable-5-2", "opus": "claude-opus-5-6",
+                "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-5-5"}
+
+
+def canonical_model(model):
+    """Nome canonico di un modello, quello delle voci di `modelSettings`: alias
+    risolto (ANTHROPIC_DEFAULT_<FAMIGLIA>_MODEL vince sul predefinito), via il
+    prefisso del fornitore, [1m], la data e la versione del fornitore."""
+    m = str(model or "").strip().lower().split("[", 1)[0]
+    if m in ALIAS_MODELS:
+        m = (os.environ.get(f"ANTHROPIC_DEFAULT_{m.upper()}_MODEL") or "").strip().lower() \
+            or ALIAS_MODELS[m]
+    found = re.search(r"claude-[a-z]+(?:-\d{1,2})+(?!\d)", m)
+    return found.group(0) if found else m
+
+
 EXECUTOR_PIN = {"fable-director:fd-executor": "sonnet"}
 
 
@@ -1098,11 +1117,13 @@ def session_model(data):
     return session_snapshot(data).get("model") or os.environ.get("ANTHROPIC_MODEL")
 
 
-def saved_model_effort(family, cwd):
+def saved_model_effort(model, cwd):
     """Effort salvato per un modello: `modelSettings.<modello>.effortLevel`
     nei settings (utente, progetto, locale; vince l'ultimo). E' la tabella che
     Claude Code 2.1.317 legge per un subagente su un modello diverso dalla
-    sessione. None se nessun file la nomina."""
+    sessione. None se nessun file la nomina. Vale la voce del modello esatto:
+    il livello salvato per Sonnet 5.5 non passa a Sonnet 5.6 (2.1.354)."""
+    want = canonical_model(model)
     cfg = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
     files = [cfg / "settings.json"]
     if cwd:
@@ -1118,7 +1139,7 @@ def saved_model_effort(family, cwd):
             continue
         for k, v in ms.items():
             lvl = v.get("effortLevel") if isinstance(v, dict) else None
-            if model_family(k) == family and isinstance(lvl, str) and lvl.strip():
+            if canonical_model(k) == want and isinstance(lvl, str) and lvl.strip():
                 found = lvl.strip().lower()
     return found
 
@@ -1156,7 +1177,7 @@ def effort_coherence(data, budget):
         elif sub_env in EFFORT_ORDER:
             effective, origin = sub_env, "env"
         elif t_fam and s_fam and t_fam != s_fam:
-            effective = saved_model_effort(t_fam, data.get("cwd"))
+            effective = saved_model_effort(target_model, data.get("cwd"))
             origin = "model_saved" if effective else "model_default"
         else:
             effective, origin = session_eff, "session"
