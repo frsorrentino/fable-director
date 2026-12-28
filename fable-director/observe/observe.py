@@ -818,12 +818,14 @@ def hook(p):
     if not hit:
         return 0
     tool, t, seg, certain = hit
+    if not certain:   # il nostro comando non e' l'ultimo della riga: l'errore e' di un altro (24/12: 11 note su 17, nessuna un difetto)
+        return 0
     err = str(p.get("error") or "")
     code = None
     if name == "Bash":
         mm = re.match(r"Exit code (\d+)", err)
         code = int(mm.group(1)) if mm else None
-        if certain and is_benign(t, seg, code):
+        if is_benign(t, seg, code):
             return 0
         rest = [l for l in err.splitlines()[1:] if l.strip()]
         err = (f"Exit code {code}" if code is not None else err.splitlines()[0] if err else "") + (": " + rest[0] if rest else "")
@@ -840,11 +842,10 @@ def hook(p):
           "session_id": str(p.get("session_id") or ""), "duration_ms": p.get("duration_ms"), "context": ctx}
     r = record(tool, rid(tool, key), {"context": ctx, "source": "hook-mcp" if name != "Bash" else "hook-bash", "kind": "error", "call": call if name != "Bash" else head,
                                       "error": scrub(err), "key": key, "account": account_name(),
-                                      "project": os.path.basename(os.path.realpath(p.get("cwd") or os.getcwd())),
-                                      **({} if certain else {"attribution": "uncertain"})}, ex)
-    hint = known_hint(tool, t, prev, head, err, ctx) if certain else ""
+                                      "project": os.path.basename(os.path.realpath(p.get("cwd") or os.getcwd()))}, ex)
+    hint = known_hint(tool, t, prev, head, err, ctx)
     line = ""
-    if certain and not hint:
+    if not hint:
         hint, line = propose_on_repeat(tool, t, r, p)
     out = {"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": hint}} if hint else {}
     if line:
