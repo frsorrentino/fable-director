@@ -1461,9 +1461,12 @@ def main():
             + "-" + hashlib.sha256(s.encode()).hexdigest()[:8])
     bfile = Path.home() / ".claude" / "fable-director" / "budgets" / f"{slug}.json"
     telemetry = Path(__file__).with_name("fd-telemetry.py")
+    # --paths e --verify stanno fuori dalle quadre: su queste rotte budget-open
+    # li pretende. Senza, chi copiava il comando veniva rifiutato due volte.
     open_cmd = (f'{pycmd(telemetry)} budget-open --task "..." --expected-output N '
-                f'[--expected-input N] [--type slug] '
-                f'[--route agent|workflow] [--reason "axis..."]')
+                f'--route agent|workflow --paths "glob,glob"|none '
+                f'--verify "<command that can fail>" '
+                f'[--expected-input N] [--type slug] [--reason "axis..."]')
 
     budget = None
     if bfile.is_file():

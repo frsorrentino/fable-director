@@ -4,6 +4,12 @@ Full release history. The README shows only the latest few entries.
 
 ## 1.65.x
 
+- **1.65.9 — the budget-open command the delegation gate prints is accepted as it is.**
+  - **Why:** a delegation without an open budget is denied with the command to run. That command left out `--paths` and `--verify`, which `budget-open` requires on the `agent` and `workflow` routes: a session that copied it was refused twice in a row, then gave up the delegation.
+  - **`scripts/pre-delegation-gate.py`.** The printed command now carries `--route`, `--paths "glob,glob"|none` and `--verify "<command that can fail>"` as required, and only the rest in brackets. Same command for a missing, a stale and a corrupted budget. What `budget-open` and the gate refuse is unchanged.
+  - **`observe/tool.json`.** The two refusals are listed as fixed in 1.65.9.
+  - Tests: `deny-schema-verify` D5 fills in the printed command, runs it on both routes and checks that the gate then lets the call pass. It failed on the 1.65.8 code.
+  - Task: fable-director-observe-01-01.
 - **1.65.8 — the model switch warning says the reasoning is lost only when it is, for every 5.x model.**
   - **Why:** the warning knew only Fable 5.1 and 5.2 as starting models. From Fable 5.2 to Opus 5.6 it said the thinking blocks are dropped, but Opus 5.6 reads them. Leaving Opus 5.6 for Fable 5.2 or Opus 5.5, or Sonnet 5.6 for Opus 5.5, they are not read and the warning did not say so.
   - **`scripts/model-switch.py`.** `THINKING_READERS` now follows the table «Which model switches keep the reasoning» and the section on earlier models in the preserved thinking guide (platform.claude.com, read on 2026-12-28): one row per 5.x model. If the table does not name one of the two models, the warning leaves thinking blocks out.

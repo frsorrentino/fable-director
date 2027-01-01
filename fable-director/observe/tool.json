@@ -34,8 +34,14 @@
     {
       "call": "",
       "error": "requires --paths",
-      "fixed_in": "1.61.1",
+      "fixed_in": "1.65.9",
       "workaround": "add --paths \"glob,glob\" to budget-open (or --paths none, the explicit waiver) on the agent, workflow and bg-session routes"
+    },
+    {
+      "call": "",
+      "error": "needs a --verify command",
+      "fixed_in": "1.65.9",
+      "workaround": "add --verify \"<command that can fail>\" to budget-open on the agent, workflow and bg-session routes, e.g. test -s out.md"
     }
   ]
 }

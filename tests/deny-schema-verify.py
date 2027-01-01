@@ -8,11 +8,15 @@ under the harness cap (2000 chars / 20 lines).
   D2  perimeter-gate, Write on a never_write path   -> [fable-director rule: never_write] + tail
   D3  perimeter-gate, Bash matching deny_git         -> [fable-director rule: deny_git] + tail
   D4  every reason <= 2000 chars and <= 20 lines
+  D5  the budget-open command the gate prints, filled in and run as it is, opens
+      the budget on both delegating routes, and the gate then lets the call pass
 
 Usage: python3 tests/deny-schema-verify.py   (exit 0 = all green)
 """
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -74,6 +78,27 @@ def main():
     check("D4 every reason under the harness cap (2000 chars, 20 lines)",
           all(len(x) <= 2000 and len(x.splitlines()) <= 20 for x in reasons),
           [(len(x), len(x.splitlines())) for x in reasons])
+
+    # D5: until 1.65.8 the printed command left out --paths and --verify, which
+    # budget-open requires on these routes: whoever copied it was refused twice.
+    line = next((x for x in reasons[0].splitlines() if " budget-open " in x), "")
+    for route in ("agent", "workflow"):
+        cwd = Path(tempfile.mkdtemp(prefix="fd-deny-open-"))
+        cmd = re.sub(r"[\[\]]", "", line[line.find("budget-open"):])
+        for a, b in (("agent|workflow", route), ('"glob,glob"|none', '"src/**"'),
+                     ("<command that can fail>", "test -d ."), ("-output N", "-output 100"),
+                     ("-input N", "-input 100")):
+            cmd = cmd.replace(a, b)
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        o = subprocess.run([sys.executable, str(S / "fd-telemetry.py"), *shlex.split(cmd)],
+                           capture_output=True, text=True, env=env, cwd=cwd, timeout=60)
+        d, reason, r = run(S / "pre-delegation-gate.py", home, {
+            "hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(cwd),
+            "session_id": "deny-test", "tool_input": {"prompt": "do x", "subagent_type": "general-purpose"}})
+        check(f"D5 the printed budget-open opens on --route {route}, then the gate allows",
+              f"--route {route}" in cmd and o.returncode == 0 and d != "deny",
+              f"{cmd}\n      {(o.stdout + o.stderr)[:300]}\n      gate: {d} {reason[:200]}")
 
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
